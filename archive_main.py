@@ -1,10 +1,11 @@
 import asyncio
-
-from CROUStillantData.archiver import Archiver
-from asyncpg import create_pool
 from os import environ
+
+from asyncpg import create_pool
 from dotenv import load_dotenv
 
+from CROUStillantData.archiver import Archiver
+from CROUStillantData.purger import Purger
 
 load_dotenv(dotenv_path="/CROUStillantData/.env")
 
@@ -41,11 +42,29 @@ async def main():
     archiver = Archiver(
         local_pool=local_pool,
         archive_connection=archive_connection,
-        retention_months=int(environ.get("ARCHIVE_RETENTION_MONTHS", 3)),
+        retention_months=int(environ.get("ARCHIVE_RETENTION_MONTHS", "3")),
     )
-    await archiver.run()
+    archive_error = None
+    try:
+        await archiver.run()
+    except Exception as error:  # noqa: BLE001 - relancée après la purge
+        archive_error = error
+    finally:
+        await local_pool.close()
 
-    await local_pool.close()
+    # Après l'archivage, et même s'il a échoué : la purge ne dépend que de la
+    # base distante, et la durée de conservation des journaux est un
+    # engagement de la politique de confidentialité du site.
+    purger = Purger(
+        archive_connection=archive_connection,
+        retention_months=int(environ.get("PURGE_RETENTION_MONTHS") or "12"),
+    )
+    await purger.run()
+
+    # Remonte l'échec de l'archivage une fois la purge faite, pour qu'il
+    # apparaisse toujours dans `docker logs`.
+    if archive_error is not None:
+        raise archive_error
 
 
 if __name__ == "__main__":
