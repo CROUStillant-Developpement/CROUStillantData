@@ -75,7 +75,8 @@ INSERT INTO stats_daily (
     day, status_200, status_302, status_400, status_404,
     status_405, status_429, status_500, status_503,
     unique_ips, errors_4xx, errors_5xx,
-    p50_process_time, p95_process_time
+    p50_process_time, p95_process_time,
+    status_401, status_403
 )
 SELECT
     md.d::date,
@@ -91,7 +92,9 @@ SELECT
     COUNT(*) FILTER (WHERE rl.status BETWEEN 400 AND 499),
     COUNT(*) FILTER (WHERE rl.status BETWEEN 500 AND 599),
     PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY rl.process_time),
-    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY rl.process_time)
+    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY rl.process_time),
+    COUNT(*) FILTER (WHERE rl.status = 401),
+    COUNT(*) FILTER (WHERE rl.status = 403)
 FROM missing_days md
 LEFT JOIN requests_logs rl
     ON DATE_TRUNC('day', rl.created_at)::date = md.d

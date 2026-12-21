@@ -2,7 +2,7 @@
     *  CROUStillantData - schema.sql
     *  Created by: CROUStillant Développement
     *  Created on: 05/09/2026
-    *  Updated on: 18/09/2026
+    *  Updated on: 21/12/2026
     *  Description: Tables permanentes pour les statistiques de requests_logs.
     *
     *  requests_logs est partitionnee par mois et vouee a etre archivee
@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS stats_counters(
     BREAKDOWN_400 BIGINT NOT NULL DEFAULT 0,
     BREAKDOWN_405 BIGINT NOT NULL DEFAULT 0,
     BREAKDOWN_429 BIGINT NOT NULL DEFAULT 0,
+    -- Ajoutees apres coup : ne comptent que depuis leur ajout, plus le rattrapage
+    -- de scripts/backfill_401_403.sql sur les partitions encore presentes
+    BREAKDOWN_401 BIGINT NOT NULL DEFAULT 0,
+    BREAKDOWN_403 BIGINT NOT NULL DEFAULT 0,
 
     -- v_gf_requests_with_key : WHERE ratelimit_limit >= 0 AND key IS NOT NULL
     REQUESTS_WITH_KEY BIGINT NOT NULL DEFAULT 0,
@@ -269,7 +273,12 @@ CREATE TABLE IF NOT EXISTS stats_daily(
     -- v_gf_daily_process_time : PERCENTILE_CONT(0.50 / 0.95) WHERE ratelimit_limit >= 0.
     -- Non additifs : calcules exactement une seule fois, a la cloture du jour.
     P50_PROCESS_TIME NUMERIC,
-    P95_PROCESS_TIME NUMERIC
+    P95_PROCESS_TIME NUMERIC,
+
+    -- v_gf_daily_status_401 / 403 : WHERE ratelimit_limit >= 0 AND status = X
+    -- (403 : requetes refusees par REGLE_REFUS ou par une cle bannie de BUCKET)
+    STATUS_401 BIGINT,
+    STATUS_403 BIGINT
 );
 
 

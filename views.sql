@@ -2,7 +2,7 @@
     *  CROUStillant - views.sql
     *  Created by: CROUStillant Développement
     *  Created on: 06/11/2025
-    *  Updated on: 18/09/2026
+    *  Updated on: 21/12/2026
     *  Description: SQL database scheme for the CROUStillant project
 ***************************************************************/
 
@@ -220,7 +220,11 @@ SELECT
     BREAKDOWN_405 AS "405",
     BREAKDOWN_429 AS "429",
     STATUS_500 AS "500",
-    STATUS_503 AS "503"
+    STATUS_503 AS "503",
+    -- Ajoutes en fin de vue : CREATE OR REPLACE VIEW n'accepte de nouvelles
+    -- colonnes qu'apres les existantes
+    BREAKDOWN_401 AS "401",
+    BREAKDOWN_403 AS "403"
 FROM stats_counters
 WHERE ID = 1;
 
@@ -366,7 +370,9 @@ SELECT
     COUNT(*) FILTER (WHERE STATUS BETWEEN 400 AND 499) AS ERRORS_4XX,
     COUNT(*) FILTER (WHERE STATUS BETWEEN 500 AND 599) AS ERRORS_5XX,
     PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY PROCESS_TIME) AS P50_PROCESS_TIME,
-    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY PROCESS_TIME) AS P95_PROCESS_TIME
+    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY PROCESS_TIME) AS P95_PROCESS_TIME,
+    COUNT(*) FILTER (WHERE STATUS = 401) AS STATUS_401,
+    COUNT(*) FILTER (WHERE STATUS = 403) AS STATUS_403
 FROM requests_logs
 WHERE CREATED_AT >= (SELECT COALESCE(MAX(DAY) + 1, CURRENT_DATE) FROM stats_daily)
   AND RATELIMIT_LIMIT >= 0
@@ -379,14 +385,16 @@ SELECT
     DAY, STATUS_200, STATUS_302, STATUS_400, STATUS_404,
     STATUS_405, STATUS_429, STATUS_500, STATUS_503,
     UNIQUE_IPS, ERRORS_4XX, ERRORS_5XX,
-    P50_PROCESS_TIME, P95_PROCESS_TIME
+    P50_PROCESS_TIME, P95_PROCESS_TIME,
+    STATUS_401, STATUS_403
 FROM stats_daily
 UNION ALL
 SELECT
     DAY, STATUS_200, STATUS_302, STATUS_400, STATUS_404,
     STATUS_405, STATUS_429, STATUS_500, STATUS_503,
     UNIQUE_IPS, ERRORS_4XX, ERRORS_5XX,
-    P50_PROCESS_TIME, P95_PROCESS_TIME
+    P50_PROCESS_TIME, P95_PROCESS_TIME,
+    STATUS_401, STATUS_403
 FROM v_gf_daily_pending;
 
 
@@ -403,6 +411,16 @@ SELECT DAY AS "Jour", STATUS_302 AS "302" FROM v_gf_daily;
 -- Vue pour le status 400 quotidien
 CREATE OR REPLACE VIEW v_gf_daily_status_400 AS
 SELECT DAY AS "Jour", STATUS_400 AS "400" FROM v_gf_daily;
+
+
+-- Vue pour le status 401 quotidien (NULL pour les jours figes avant l'ajout de la colonne)
+CREATE OR REPLACE VIEW v_gf_daily_status_401 AS
+SELECT DAY AS "Jour", STATUS_401 AS "401" FROM v_gf_daily;
+
+
+-- Vue pour le status 403 quotidien (requetes refusees : REGLE_REFUS ou cle bannie)
+CREATE OR REPLACE VIEW v_gf_daily_status_403 AS
+SELECT DAY AS "Jour", STATUS_403 AS "403" FROM v_gf_daily;
 
 
 -- Vue pour le status 404 quotidien

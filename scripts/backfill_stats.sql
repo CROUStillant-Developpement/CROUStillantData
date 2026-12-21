@@ -20,7 +20,7 @@ BEGIN;
 TRUNCATE stats_counters;
 INSERT INTO stats_counters (
     id, total_requests, status_requests, status_200, status_404, status_500, status_503,
-    breakdown_302, breakdown_400, breakdown_405, breakdown_429, requests_with_key,
+    breakdown_302, breakdown_400, breakdown_405, breakdown_429, breakdown_401, breakdown_403, requests_with_key,
     requests_without_key,
     max_ratelimit_used, sum_ratelimit_used, count_ratelimit_used, max_ratelimit_limit,
     max_ratelimit_ratio, near_limit_count
@@ -37,6 +37,8 @@ SELECT
     COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 400),
     COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 405),
     COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 429),
+    COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 401),
+    COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 403),
     COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND key IS NOT NULL),
     COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND key IS NULL),
     COALESCE(MAX(ratelimit_used), 0),
@@ -158,7 +160,8 @@ INSERT INTO stats_daily (
     day, status_200, status_302, status_400, status_404,
     status_405, status_429, status_500, status_503,
     unique_ips, errors_4xx, errors_5xx,
-    p50_process_time, p95_process_time
+    p50_process_time, p95_process_time,
+    status_401, status_403
 )
 SELECT
     d::date,
@@ -174,7 +177,9 @@ SELECT
     COUNT(*) FILTER (WHERE rl.status BETWEEN 400 AND 499),
     COUNT(*) FILTER (WHERE rl.status BETWEEN 500 AND 599),
     PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY rl.process_time),
-    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY rl.process_time)
+    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY rl.process_time),
+    COUNT(*) FILTER (WHERE rl.status = 401),
+    COUNT(*) FILTER (WHERE rl.status = 403)
 FROM generate_series(
     (SELECT DATE_TRUNC('day', MIN(created_at))::date FROM requests_logs),
     CURRENT_DATE - 1,

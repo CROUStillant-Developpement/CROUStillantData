@@ -88,6 +88,8 @@ class StatsAggregator:
                         COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 400) AS breakdown_400,
                         COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 405) AS breakdown_405,
                         COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 429) AS breakdown_429,
+                        COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 401) AS breakdown_401,
+                        COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND status = 403) AS breakdown_403,
                         COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND key IS NOT NULL) AS requests_with_key,
                         COUNT(*) FILTER (WHERE ratelimit_limit >= 0 AND key IS NULL) AS requests_without_key,
                         COALESCE(MAX(ratelimit_used), 0) AS max_ratelimit_used,
@@ -109,6 +111,8 @@ class StatsAggregator:
                     breakdown_400 = stats_counters.breakdown_400 + agg.breakdown_400,
                     breakdown_405 = stats_counters.breakdown_405 + agg.breakdown_405,
                     breakdown_429 = stats_counters.breakdown_429 + agg.breakdown_429,
+                    breakdown_401 = stats_counters.breakdown_401 + agg.breakdown_401,
+                    breakdown_403 = stats_counters.breakdown_403 + agg.breakdown_403,
                     requests_with_key = stats_counters.requests_with_key + agg.requests_with_key,
                     requests_without_key = stats_counters.requests_without_key + agg.requests_without_key,
                     max_ratelimit_used = GREATEST(stats_counters.max_ratelimit_used, agg.max_ratelimit_used),
@@ -324,7 +328,8 @@ class StatsAggregator:
                     day, status_200, status_302, status_400, status_404,
                     status_405, status_429, status_500, status_503,
                     unique_ips, errors_4xx, errors_5xx,
-                    p50_process_time, p95_process_time
+                    p50_process_time, p95_process_time,
+                    status_401, status_403
                 )
                 SELECT
                     $1::date,
@@ -340,7 +345,9 @@ class StatsAggregator:
                     COUNT(*) FILTER (WHERE status BETWEEN 400 AND 499),
                     COUNT(*) FILTER (WHERE status BETWEEN 500 AND 599),
                     PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY process_time),
-                    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY process_time)
+                    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY process_time),
+                    COUNT(*) FILTER (WHERE status = 401),
+                    COUNT(*) FILTER (WHERE status = 403)
                 FROM requests_logs
                 WHERE created_at >= $1::date AND created_at < $1::date + INTERVAL '1 day' AND ratelimit_limit >= 0
                 ON CONFLICT (day) DO NOTHING;
